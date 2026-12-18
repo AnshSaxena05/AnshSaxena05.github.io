@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banking Microservices: Accounts, Cards and Loans in Spring Boot — Ansh Saxena</title>
+<meta name="description" content="The banking microservices repositories by Ansh Saxena: three Spring Boot services for accounts, cards and loans, each with its own REST controller, DTOs, entities, repositories, mappers and a shared audit and error-handling pattern.">
+<meta name="author" content="Ansh Saxena">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://anshsaxena05.github.io/projects/banking-microservices.html">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0b5cad">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ansh Saxena">
+<meta property="og:title" content="Banking Microservices: Accounts, Cards and Loans in Spring Boot">
+<meta property="og:description" content="Three Spring Boot services for accounts, cards and loans, each with its own REST controller, DTOs, entities, repositories, mappers and audit pattern.">
+<meta property="og:url" content="https://anshsaxena05.github.io/projects/banking-microservices.html">
+<meta property="og:locale" content="en_IN">
+<meta property="og:image" content="https://anshsaxena05.github.io/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Banking Microservices: Accounts, Cards and Loans in Spring Boot",
+  "description": "Three Spring Boot services for accounts, cards and loans with REST controllers, DTOs, entities, repositories and mappers.",
+  "url": "https://anshsaxena05.github.io/projects/banking-microservices.html",
+  "datePublished": "2026-12-18",
+  "dateModified": "2026-12-18",
+  "inLanguage": "en",
+  "author": { "@type": "Person", "name": "Ansh Saxena", "url": "https://anshsaxena05.github.io/" },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "Accounts-Microservice",
+    "codeRepository": "https://github.com/AnshSaxena05/Accounts-Microservice",
+    "programmingLanguage": "Java"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="home" href="../">Ansh Saxena</a>
+  <nav><a href="../#experience">Experience</a><a href="../#projects">Projects</a><a href="../writing/">Writing</a><a href="../#contact">Contact</a></nav>
+</div></header>
+<main class="wrap">
+<h1>Banking Microservices <span class="role">Accounts, cards and loans as three separate Spring Boot services</span></h1>
+<p class="lede">Three Spring Boot repositories by <a href="../">Ansh Saxena</a> that take a banking domain and give each product line its own deployable service: accounts, cards and loans. Each one is a Maven project with the wrapper committed, so it builds and runs on its own.</p>
+
+<h2>The three services</h2>
+<table>
+<thead><tr><th>Repository</th><th>Domain</th><th>Layers present</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/AnshSaxena05/Accounts-Microservice">Accounts-Microservice</a></td><td>Customer accounts</td><td><code>AccountsController</code>, DTOs, entities (<code>Accounts</code>, <code>Customer</code>, <code>BaseEntity</code>), <code>AccountsRepository</code>, mappers, audit and a global exception handler</td></tr>
+<tr><td><a href="https://github.com/AnshSaxena05/Cards-Microservice">Cards-Microservice</a></td><td>Cards</td><td>The same layering applied to the card product</td></tr>
+<tr><td><a href="https://github.com/AnshSaxena05/Loans-Microservice">Loans-Microservice</a></td><td>Loans</td><td>The same layering applied to the loan product</td></tr>
+</tbody>
+</table>
+
+<h2>What the structure is doing</h2>
+<ul>
+<li><strong>One product per service.</strong> Each service owns its controller, its DTOs and its persistence, so a change to the loan product does not rebuild the card service.</li>
+<li><strong>DTOs at the edge, entities inside.</strong> Requests and responses are DTOs mapped to entities, so the wire format is not the table shape.</li>
+<li><strong>Cross-cutting concerns are explicit.</strong> <code>AuditAwareImpl</code> feeds Spring Data auditing so created and updated timestamps come from the framework rather than hand-written setters, and <code>GlobalExceptionHandler</code> maps domain exceptions such as <code>CustomerAlreadyExistsException</code> and <code>ResourceNotFoundException</code> to HTTP responses in one place.</li>
+</ul>
+<p>Stack: Java, Spring Boot, Spring Web, Spring Data JPA, Maven, with the Maven wrapper committed in each repository.</p>
+
+<h2>Links</h2>
+<ul>
+<li><a href="https://github.com/AnshSaxena05/Accounts-Microservice">Accounts-Microservice</a> · <a href="https://github.com/AnshSaxena05/Cards-Microservice">Cards-Microservice</a> · <a href="https://github.com/AnshSaxena05/Loans-Microservice">Loans-Microservice</a></li>
+<li>Related work: <a href="quiz-microservices.html">Quiz microservices</a></li>
+<li>More about the author: <a href="../">Ansh Saxena, Backend &amp; ML Infrastructure Engineer at Cyware Labs, Bengaluru</a></li>
+</ul>
+</main>
+<footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="../writing/">Writing</a> · <a href="repositories.html">All repositories</a></div></footer>
+</body>
+</html>
