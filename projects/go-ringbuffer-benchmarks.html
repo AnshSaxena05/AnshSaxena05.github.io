@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>go-ringbuffer-benchmarks: Mutex vs Channel vs Lock-Free SPSC Ring in Go — Ansh Saxena</title>
+<meta name="description" content="go-ringbuffer-benchmarks by Ansh Saxena: a Go micro-benchmark comparing a mutex-guarded buffer, a buffered channel and a lock-free SPSC ring buffer for event hand-off. 23.9 ns per hand-off for the ring, against 30.0 ns for the mutex buffer and 37.8 ns for the channel.">
+<meta name="author" content="Ansh Saxena">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://anshsaxena05.github.io/projects/go-ringbuffer-benchmarks.html">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0b5cad">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ansh Saxena">
+<meta property="og:title" content="go-ringbuffer-benchmarks: Mutex vs Channel vs Lock-Free SPSC Ring in Go">
+<meta property="og:description" content="Three ways to hand an event from one goroutine to another, measured: mutex buffer 30.0 ns, buffered channel 37.8 ns, lock-free SPSC ring 23.9 ns per hand-off.">
+<meta property="og:url" content="https://anshsaxena05.github.io/projects/go-ringbuffer-benchmarks.html">
+<meta property="og:locale" content="en_IN">
+<meta property="og:image" content="https://anshsaxena05.github.io/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "go-ringbuffer-benchmarks: Mutex vs Channel vs Lock-Free SPSC Ring in Go",
+  "description": "A Go micro-benchmark comparing a mutex-guarded buffer, a buffered channel and a lock-free SPSC ring buffer for event hand-off.",
+  "url": "https://anshsaxena05.github.io/projects/go-ringbuffer-benchmarks.html",
+  "datePublished": "2026-12-18",
+  "dateModified": "2026-12-18",
+  "inLanguage": "en",
+  "author": { "@type": "Person", "name": "Ansh Saxena", "url": "https://anshsaxena05.github.io/" },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "go-ringbuffer-benchmarks",
+    "codeRepository": "https://github.com/AnshSaxena05/go-ringbuffer-benchmarks",
+    "programmingLanguage": "Go"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="home" href="../">Ansh Saxena</a>
+  <nav><a href="../#experience">Experience</a><a href="../#projects">Projects</a><a href="../writing/">Writing</a><a href="../#contact">Contact</a></nav>
+</div></header>
+<main class="wrap">
+<h1>Go Ring Buffer Benchmarks <span class="role">Mutex, buffered channel and lock-free SPSC hand-off, measured</span></h1>
+<p class="lede">go-ringbuffer-benchmarks is an open-source repository by <a href="../">Ansh Saxena</a> that answers a narrow question: when one goroutine produces events and exactly one consumes them, what does the choice of queue cost per hand-off? It implements three variants over the same ring layout and benchmarks them on one machine.</p>
+<p><a href="https://github.com/AnshSaxena05/go-ringbuffer-benchmarks">github.com/AnshSaxena05/go-ringbuffer-benchmarks</a></p>
+
+<h2>The three variants</h2>
+<table>
+<thead><tr><th>Variant</th><th>Where it lives</th><th>How it works</th></tr></thead>
+<tbody>
+<tr><td>Mutex-guarded buffer</td><td><code>ring.go</code> (<code>MutexBuffer</code>)</td><td>Ring layout, one mutex taken on every push and pop</td></tr>
+<tr><td>Buffered channel</td><td><code>bench_test.go</code></td><td><code>chan uint64</code> with capacity 1024</td></tr>
+<tr><td>Lock-free SPSC ring</td><td><code>ring.go</code> (<code>SPSCRing</code>)</td><td>Contiguous slots reused in place, atomic head and tail on separate cache lines, no allocation and no lock on the hot path</td></tr>
+</tbody>
+</table>
+
+<h2>Results</h2>
+<p>From <code>go test -run '^$' -bench . -benchtime 2s -count 3</code>, raw output in <code>BENCHMARKS.txt</code>. Linux amd64, 1 vCPU Intel Xeon Platinum 8375C at 2.90 GHz, go1.26.6, no core pinning:</p>
+<table>
+<thead><tr><th>Variant</th><th>ns per hand-off</th><th>Hand-offs per second</th></tr></thead>
+<tbody>
+<tr><td>Mutex-guarded buffer</td><td>30.0</td><td>about 33 M</td></tr>
+<tr><td>Buffered channel</td><td>37.8</td><td>about 26 M</td></tr>
+<tr><td>Lock-free SPSC ring</td><td>23.9</td><td>about 42 M</td></tr>
+</tbody>
+</table>
+<p>The ring is about 20% faster than the mutex buffer and 37% faster than the buffered channel on that machine, and every variant clears the 50,000 events per second the ingestion path needed by a wide margin. The numbers are producer-side cost per hand-off including backpressure, and the README says to re-run them on your own hardware before quoting them.</p>
+
+<h2>Why the ring wins</h2>
+<ul>
+<li>No mutex: the producer owns <code>head</code> and the consumer owns <code>tail</code>, so there is no shared lock to contend on.</li>
+<li>No allocation per event: slots are reused in place.</li>
+<li>Cache-friendly: one contiguous slice of slots, with the two indices on separate cache lines to avoid false sharing.</li>
+</ul>
+<p>The Java version of the same comparison is in <a href="jvm-concurrency-benchmarks.html">jvm-concurrency-benchmarks</a>.</p>
+
+<h2>Links</h2>
+<ul>
+<li>Source code and raw benchmark output: <a href="https://github.com/AnshSaxena05/go-ringbuffer-benchmarks">github.com/AnshSaxena05/go-ringbuffer-benchmarks</a></li>
+<li>More about the author: <a href="../">Ansh Saxena, Backend &amp; ML Infrastructure Engineer at Cyware Labs, Bengaluru</a></li>
+</ul>
+</main>
+<footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="../writing/">Writing</a> · <a href="repositories.html">All repositories</a></div></footer>
+</body>
+</html>
