@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C++20 HFT Limit Order Book and UDP ITCH Feed Handler — Ansh Saxena</title>
+<meta name="description" content="cpp20-hft-orderbook-engine by Ansh Saxena: a zero-allocation C++20 limit order book with a cache-line padded SPSC ring buffer, a Linux UDP sendmmsg/recvmmsg ITCH feed handler and RDTSCP latency measurement. 9.30M ops/sec at 53 ns p50.">
+<meta name="author" content="Ansh Saxena">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://anshsaxena05.github.io/projects/cpp20-hft-orderbook-engine.html">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0b5cad">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ansh Saxena">
+<meta property="og:title" content="C++20 HFT Limit Order Book and UDP ITCH Feed Handler">
+<meta property="og:description" content="A zero-allocation C++20 matching core: flat-ladder price-time priority book, 64-byte padded lock-free SPSC ring buffer, batched Linux UDP ITCH feed handler and RDTSCP latency histograms.">
+<meta property="og:url" content="https://anshsaxena05.github.io/projects/cpp20-hft-orderbook-engine.html">
+<meta property="og:locale" content="en_IN">
+<meta property="og:image" content="https://anshsaxena05.github.io/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "C++20 HFT Limit Order Book and UDP ITCH Feed Handler",
+  "description": "A zero-allocation C++20 limit order book with a lock-free SPSC ring buffer, a Linux UDP ITCH feed handler and RDTSCP latency measurement.",
+  "url": "https://anshsaxena05.github.io/projects/cpp20-hft-orderbook-engine.html",
+  "datePublished": "2026-12-18",
+  "dateModified": "2026-12-18",
+  "inLanguage": "en",
+  "author": { "@type": "Person", "name": "Ansh Saxena", "url": "https://anshsaxena05.github.io/" },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "cpp20-hft-orderbook-engine",
+    "codeRepository": "https://github.com/AnshSaxena05/cpp20-hft-orderbook-engine",
+    "programmingLanguage": "C++",
+    "license": "https://opensource.org/licenses/MIT"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="home" href="../">Ansh Saxena</a>
+  <nav><a href="../#experience">Experience</a><a href="../#projects">Projects</a><a href="../writing/">Writing</a><a href="../#contact">Contact</a></nav>
+</div></header>
+<main class="wrap">
+<h1>C++20 HFT Order Book Engine <span class="role">A zero-allocation matching core with a Linux UDP ITCH feed handler</span></h1>
+<p class="lede">cpp20-hft-orderbook-engine is an open-source repository by <a href="../">Ansh Saxena</a> that follows one order event end to end: in over a non-blocking Linux UDP socket as a packed 40-byte ITCH-style frame, through a lock-free ring buffer to a pinned core, and into a price-time priority order book that allocates nothing on the hot path.</p>
+<p><a href="https://github.com/AnshSaxena05/cpp20-hft-orderbook-engine">github.com/AnshSaxena05/cpp20-hft-orderbook-engine</a></p>
+
+<h2>The four layers</h2>
+<ol>
+<li><strong>Linux networking</strong> (<code>udp_feed.hpp</code>, <code>itch_protocol.hpp</code>): packed 40-byte big-endian wire framing, zero-copy byte-swap decoding, batched <code>sendmmsg()</code> / <code>recvmmsg()</code> syscalls, <code>SO_BUSY_POLL</code> polling hints, socket buffer sizing, and monotonic sequence-number gap detection.</li>
+<li><strong>OS and hardware tuning</strong> (<code>os_tuning.hpp</code>): thread affinity with <code>pthread_setaffinity_np</code>, serialising <code>RDTSCP</code> cycle counters with runtime GHz calibration, <code>mlockall()</code> guarded by <code>RLIMIT_MEMLOCK</code> with page pre-faulting, and <code>_mm_pause()</code> spin relaxation.</li>
+<li><strong>Lock-free IPC</strong> (<code>spsc_queue.hpp</code>): a 64-byte cache-line padded single-producer single-consumer bounded ring with acquire/release atomics and cached remote indices, so the two cores never write the same line.</li>
+<li><strong>Order book</strong> (<code>order_book.hpp</code>, <code>object_pool.hpp</code>): a contiguous flat price-tick ladder for L1 locality, a pre-allocated object pool with no <code>malloc</code> or <code>new</code> on the hot path, O(1) direct-indexed cancel and modify, intrusive FIFO price queues, and full <code>GTC</code>, <code>IOC</code>, <code>FOK</code>, <code>Market</code>, <code>Modify</code> and L2 depth semantics.</li>
+</ol>
+
+<h2>Measured benchmarks</h2>
+<p>Intel Xeon Platinum 8481C, 2 vCPU, <code>RDTSCP</code> calibrated at 2.20 GHz, cores 0 and 1 pinned, GCC 12.2 with <code>-std=c++20 -O3 -march=native</code>. The workload is 1,000,000 synthetic ITCH events (60% limit, 25% cancel, 10% IOC or market, 5% modify, 579,907 matched trades).</p>
+<table>
+<thead><tr><th>Stage</th><th>Throughput</th><th>p50</th><th>p90</th><th>p99</th><th>p99.9</th></tr></thead>
+<tbody>
+<tr><td>Zero-allocation order book, 1M events</td><td>9.30 M ops/sec</td><td>53 ns</td><td>115 ns</td><td>305 ns</td><td>497 ns</td></tr>
+<tr><td>Two-core SPSC into the engine, 1M events</td><td>10.42 M ops/sec</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td>Linux UDP to ITCH to book, 100k packets</td><td>713.45 K pkts/sec</td><td>13.0 us</td><td>21.8 us</td><td>161.5 us</td><td>1.51 ms</td></tr>
+</tbody>
+</table>
+<p>The gap between 53 ns in the matching core and 13.0 us through the kernel UDP loopback is the point of the exercise: it is why production stacks pair this kind of matching core with kernel-bypass NIC rings. The unthrottled 713K packets per second run also recorded 846 detected sequence gaps.</p>
+
+<h2>Build and test</h2>
+<p>MIT licensed, built with either <code>make</code> or CMake. The test suite covers price-time FIFO ordering, partial fills, IOC and FOK, cancel and modify, the 40-byte binary wire codec, real Linux UDP <code>sendmmsg</code>/<code>recvmmsg</code> transport and SPSC concurrency. <code>make bench</code> runs the three-stage benchmark harness.</p>
+
+<h2>Links</h2>
+<ul>
+<li>Source code: <a href="https://github.com/AnshSaxena05/cpp20-hft-orderbook-engine">github.com/AnshSaxena05/cpp20-hft-orderbook-engine</a></li>
+<li>Related work: <a href="quant-ab-multicast-arbitrator.html">A/B multicast market data arbitrator</a>, <a href="tradeflow-quant-3-tier.html">tradeflow-quant-3-tier</a>, <a href="jvm-concurrency-benchmarks.html">JVM concurrency benchmarks</a></li>
+<li>More about the author: <a href="../">Ansh Saxena, Backend &amp; ML Infrastructure Engineer at Cyware Labs, Bengaluru</a></li>
+</ul>
+</main>
+<footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="../writing/">Writing</a> · <a href="repositories.html">All repositories</a></div></footer>
+</body>
+</html>
