@@ -3,21 +3,61 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://anshsaxena05.github.io/</loc>
-    <lastmod>2026-10-03</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <image:image>
       <image:loc>https://anshsaxena05.github.io/og-image.png</image:loc>
     </image:image>
   </url>
   <url>
-    <loc>https://anshsaxena05.github.io/projects/soc-triage-agent.html</loc>
-    <lastmod>2026-10-03</lastmod>
+    <loc>https://anshsaxena05.github.io/projects/repositories.html</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://anshsaxena05.github.io/projects/tradeflow-quant-3-tier.html</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://anshsaxena05.github.io/projects/cpp20-hft-orderbook-engine.html</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://anshsaxena05.github.io/projects/quant-ab-multicast-arbitrator.html</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://anshsaxena05.github.io/projects/pretrade-risk-simulator.html</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://anshsaxena05.github.io/projects/go-ringbuffer-benchmarks.html</loc>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://anshsaxena05.github.io/projects/jvm-concurrency-benchmarks.html</loc>
-    <lastmod>2026-10-03</lastmod>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://anshsaxena05.github.io/projects/bloom-filter.html</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://anshsaxena05.github.io/projects/soc-triage-agent.html</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://anshsaxena05.github.io/projects/graph-rag-latency-benchmarks.html</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://anshsaxena05.github.io/projects/quiz-microservices.html</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://anshsaxena05.github.io/projects/banking-microservices.html</loc>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://anshsaxena05.github.io/writing/</loc>
-    <lastmod>2026-10-03</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
 </urlset>
