@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz Microservices: A Spring Boot Quiz Platform Split into Services — Ansh Saxena</title>
+<meta name="description" content="The quiz microservices repositories by Ansh Saxena: a monolithic Spring Boot quiz application decomposed into a quiz service that calls a question service over Feign, with a REST API, DTOs and a DAO layer.">
+<meta name="author" content="Ansh Saxena">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://anshsaxena05.github.io/projects/quiz-microservices.html">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0b5cad">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ansh Saxena">
+<meta property="og:title" content="Quiz Microservices: A Spring Boot Quiz Platform Split into Services">
+<meta property="og:description" content="A monolithic Spring Boot quiz app decomposed into a quiz service and a question service that talk over Feign, with a REST API and a DAO layer.">
+<meta property="og:url" content="https://anshsaxena05.github.io/projects/quiz-microservices.html">
+<meta property="og:locale" content="en_IN">
+<meta property="og:image" content="https://anshsaxena05.github.io/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Quiz Microservices: A Spring Boot Quiz Platform Split into Services",
+  "description": "A monolithic Spring Boot quiz application decomposed into a quiz service and a question service that communicate over Feign.",
+  "url": "https://anshsaxena05.github.io/projects/quiz-microservices.html",
+  "datePublished": "2026-12-18",
+  "dateModified": "2026-12-18",
+  "inLanguage": "en",
+  "author": { "@type": "Person", "name": "Ansh Saxena", "url": "https://anshsaxena05.github.io/" },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "Quiz_Service_New",
+    "codeRepository": "https://github.com/AnshSaxena05/Quiz_Service_New",
+    "programmingLanguage": "Java"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="home" href="../">Ansh Saxena</a>
+  <nav><a href="../#experience">Experience</a><a href="../#projects">Projects</a><a href="../writing/">Writing</a><a href="../#contact">Contact</a></nav>
+</div></header>
+<main class="wrap">
+<h1>Quiz Microservices <span class="role">One Spring Boot application, then the same domain split into services</span></h1>
+<p class="lede">Three repositories by <a href="../">Ansh Saxena</a> that show the same quiz domain twice: first as a single Spring Boot application, then decomposed into independently deployable services with a REST boundary between them. It is the smallest honest way to show what a service split changes in the code.</p>
+
+<h2>The repositories</h2>
+<table>
+<thead><tr><th>Repository</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/AnshSaxena05/QuizApp_Monolithic_Springboot">QuizApp_Monolithic_Springboot</a></td><td>The baseline: one Spring Boot application with Spring Security, holding questions and quiz assembly in the same process</td></tr>
+<tr><td><a href="https://github.com/AnshSaxena05/Quiz_Service_New">Quiz_Service_New</a></td><td>The quiz service: <code>QuizController</code>, <code>QuizService</code>, <code>QuizDao</code>, models for a quiz, a question wrapper, a submitted response and a quiz DTO, and a <code>QuizInterface</code> Feign client that calls the question service</td></tr>
+<tr><td><a href="https://github.com/AnshSaxena05/QuestionMicroservice_Service_new">QuestionMicroservice_Service_new</a></td><td>The question service: the other side of that Feign boundary, exposing questions over a REST API</td></tr>
+</tbody>
+</table>
+
+<h2>What the split changes</h2>
+<ul>
+<li><strong>A network boundary replaces a method call.</strong> The quiz service no longer reads questions from its own database; it asks the question service, and the <code>QuizInterface</code> Feign client is where a local call becomes a remote one that can fail, time out or retry.</li>
+<li><strong>The response model moves to the edge.</strong> <code>QuestionWrapper</code> exists so the quiz service can hand out a question without the answer field travelling to the client, which is the kind of thing that only becomes visible once the boundary is explicit.</li>
+<li><strong>Each service keeps its own persistence and its own build.</strong> Both are Maven projects with the Maven wrapper committed, so each can be built and deployed on its own.</li>
+</ul>
+<p>Both services are Java and Spring Boot, with Spring Web, Spring Data and OpenFeign on the quiz side.</p>
+
+<h2>Links</h2>
+<ul>
+<li><a href="https://github.com/AnshSaxena05/QuizApp_Monolithic_Springboot">QuizApp_Monolithic_Springboot</a> · <a href="https://github.com/AnshSaxena05/Quiz_Service_New">Quiz_Service_New</a> · <a href="https://github.com/AnshSaxena05/QuestionMicroservice_Service_new">QuestionMicroservice_Service_new</a></li>
+<li>Related work: <a href="banking-microservices.html">Banking microservices</a>, <a href="soc-triage-agent.html">SOC Triage Agent</a></li>
+<li>More about the author: <a href="../">Ansh Saxena, Backend &amp; ML Infrastructure Engineer at Cyware Labs, Bengaluru</a></li>
+</ul>
+</main>
+<footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="../writing/">Writing</a> · <a href="repositories.html">All repositories</a></div></footer>
+</body>
+</html>
