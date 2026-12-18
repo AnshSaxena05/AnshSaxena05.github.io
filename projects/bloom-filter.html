@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloom-Filter: A From-Scratch Java Bloom Filter, Measured — Ansh Saxena</title>
+<meta name="description" content="Bloom-Filter by Ansh Saxena: a dependency-free Bloom filter in Java with optimal sizing and Kirsch-Mitzenmacher double hashing, measured at 1.14 MiB for a million items at a 1% target false-positive rate, about 33x less memory than a HashSet.">
+<meta name="author" content="Ansh Saxena">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://anshsaxena05.github.io/projects/bloom-filter.html">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0b5cad">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ansh Saxena">
+<meta property="og:title" content="Bloom-Filter: A From-Scratch Java Bloom Filter, Measured">
+<meta property="og:description" content="A dependency-free Java Bloom filter with optimal sizing and double hashing: 1.14 MiB for a million items at a 1% false-positive target, about 33x less memory than a HashSet.">
+<meta property="og:url" content="https://anshsaxena05.github.io/projects/bloom-filter.html">
+<meta property="og:locale" content="en_IN">
+<meta property="og:image" content="https://anshsaxena05.github.io/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Bloom-Filter: A From-Scratch Java Bloom Filter, Measured",
+  "description": "A dependency-free Java Bloom filter with optimal sizing and Kirsch-Mitzenmacher double hashing, measured against a HashSet for memory and lookup cost.",
+  "url": "https://anshsaxena05.github.io/projects/bloom-filter.html",
+  "datePublished": "2026-12-18",
+  "dateModified": "2026-12-18",
+  "inLanguage": "en",
+  "author": { "@type": "Person", "name": "Ansh Saxena", "url": "https://anshsaxena05.github.io/" },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "Bloom-Filter",
+    "codeRepository": "https://github.com/AnshSaxena05/Bloom-Filter",
+    "programmingLanguage": "Java"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="home" href="../">Ansh Saxena</a>
+  <nav><a href="../#experience">Experience</a><a href="../#projects">Projects</a><a href="../writing/">Writing</a><a href="../#contact">Contact</a></nav>
+</div></header>
+<main class="wrap">
+<h1>Bloom Filter <span class="role">A dependency-free probabilistic set in Java, with the trade-offs measured</span></h1>
+<p class="lede">Bloom-Filter is an open-source repository by <a href="../">Ansh Saxena</a> that implements a Bloom filter from scratch: a <code>long[]</code> bit array, optimal sizing from the target false-positive rate, and murmur3-style mixing with Kirsch-Mitzenmacher double hashing to derive <em>k</em> indices from two hashes. It ships with tests and a benchmark that measures the false-positive rate it actually achieves, and what that costs in memory and lookup time against a <code>HashSet</code>.</p>
+<p><a href="https://github.com/AnshSaxena05/Bloom-Filter">github.com/AnshSaxena05/Bloom-Filter</a></p>
+
+<h2>Sizing</h2>
+<p><code>m = -n ln p / (ln 2)^2</code> bits and <code>k = round(m / n * ln 2)</code> hashes, for <em>n</em> expected items at target false-positive rate <em>p</em>.</p>
+
+<h2>Measured false-positive rates</h2>
+<p>One million inserted items, two million keys that were never added, OpenJDK 11.0.30 on an Intel Xeon Platinum 8375C container with 1 vCPU, plain timing loop (not JMH), best of five after warm-up:</p>
+<table>
+<thead><tr><th>Target rate</th><th>Hashes (k)</th><th>Bits per item</th><th>Measured rate</th><th>Memory</th></tr></thead>
+<tbody>
+<tr><td>0.1</td><td>3</td><td>4.79</td><td>0.10069</td><td>0.57 MiB</td></tr>
+<tr><td>0.01</td><td>7</td><td>9.59</td><td>0.01004</td><td>1.14 MiB</td></tr>
+<tr><td>0.001</td><td>10</td><td>14.38</td><td>0.00101</td><td>1.71 MiB</td></tr>
+<tr><td>0.0001</td><td>13</td><td>19.17</td><td>0.00010</td><td>2.29 MiB</td></tr>
+</tbody>
+</table>
+<p>The measured rates track the theoretical <code>(1 - e^(-kn/m))^k</code> closely, and the test suite checks that no false negatives occur.</p>
+
+<h2>Against a HashSet at a 1% target, one million items</h2>
+<table>
+<thead><tr><th>Structure</th><th>Memory</th><th>Lookup, hit</th><th>Lookup, miss</th></tr></thead>
+<tbody>
+<tr><td>Bloom filter</td><td>1.14 MiB</td><td>39.4 ns</td><td>49.6 ns</td></tr>
+<tr><td><code>HashSet</code></td><td>37.17 MiB (table and entries only, keys not counted)</td><td>10.0 ns</td><td>9.9 ns</td></tr>
+</tbody>
+</table>
+<p>About 33x less memory, and lookups roughly 4x to 5x slower. The gap is a hashing choice rather than a flaw in the structure: <code>HashSet</code> reuses the <code>String</code> hash cached in each key, while the filter hashes every character on each lookup. That is the trade the structure exists to make: memory, in exchange for a small and tunable false-positive rate.</p>
+
+<h2>Links</h2>
+<ul>
+<li>Source code, tests and raw output: <a href="https://github.com/AnshSaxena05/Bloom-Filter">github.com/AnshSaxena05/Bloom-Filter</a></li>
+<li>Related work: <a href="jvm-concurrency-benchmarks.html">JVM concurrency benchmarks</a>, <a href="go-ringbuffer-benchmarks.html">Go ring buffer benchmarks</a></li>
+<li>More about the author: <a href="../">Ansh Saxena, Backend &amp; ML Infrastructure Engineer at Cyware Labs, Bengaluru</a></li>
+</ul>
+</main>
+<footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="../writing/">Writing</a> · <a href="repositories.html">All repositories</a></div></footer>
+</body>
+</html>
