@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>graph-rag-latency-benchmarks: Multi-Hop Graph-RAG Retrieval Measurements — Ansh Saxena</title>
+<meta name="description" content="graph-rag-latency-benchmarks by Ansh Saxena: a Python micro-benchmark of multi-hop Graph-RAG retrieval reporting a 66.9% p95 latency reduction and 3.18x higher QPS than the baseline it compares against.">
+<meta name="author" content="Ansh Saxena">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://anshsaxena05.github.io/projects/graph-rag-latency-benchmarks.html">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0b5cad">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ansh Saxena">
+<meta property="og:title" content="graph-rag-latency-benchmarks: Multi-Hop Graph-RAG Retrieval Measurements">
+<meta property="og:description" content="A Python micro-benchmark of multi-hop Graph-RAG retrieval: 66.9% lower p95 latency and 3.18x higher QPS than the baseline it compares against.">
+<meta property="og:url" content="https://anshsaxena05.github.io/projects/graph-rag-latency-benchmarks.html">
+<meta property="og:locale" content="en_IN">
+<meta property="og:image" content="https://anshsaxena05.github.io/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "graph-rag-latency-benchmarks: Multi-Hop Graph-RAG Retrieval Measurements",
+  "description": "A Python micro-benchmark of multi-hop Graph-RAG retrieval reporting a 66.9% p95 latency reduction and 3.18x QPS speedup.",
+  "url": "https://anshsaxena05.github.io/projects/graph-rag-latency-benchmarks.html",
+  "datePublished": "2026-12-18",
+  "dateModified": "2026-12-18",
+  "inLanguage": "en",
+  "author": { "@type": "Person", "name": "Ansh Saxena", "url": "https://anshsaxena05.github.io/" },
+  "about": {
+    "@type": "SoftwareSourceCode",
+    "name": "graph-rag-latency-benchmarks",
+    "codeRepository": "https://github.com/AnshSaxena05/graph-rag-latency-benchmarks",
+    "programmingLanguage": "Python"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="home" href="../">Ansh Saxena</a>
+  <nav><a href="../#experience">Experience</a><a href="../#projects">Projects</a><a href="../writing/">Writing</a><a href="../#contact">Contact</a></nav>
+</div></header>
+<main class="wrap">
+<h1>Graph-RAG Latency Benchmarks <span class="role">What multi-hop retrieval costs, measured in Python</span></h1>
+<p class="lede">graph-rag-latency-benchmarks is a repository by <a href="../">Ansh Saxena</a> for measuring multi-hop Graph-RAG retrieval rather than describing it. The headline result it reports is a 66.9% reduction in p95 retrieval latency and 3.18x higher throughput in queries per second against the baseline configuration it is compared with.</p>
+<p><a href="https://github.com/AnshSaxena05/graph-rag-latency-benchmarks">github.com/AnshSaxena05/graph-rag-latency-benchmarks</a></p>
+
+<h2>Reported results</h2>
+<table>
+<thead><tr><th>Metric</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>p95 retrieval latency</td><td>66.9% lower than the baseline</td></tr>
+<tr><td>Throughput</td><td>3.18x higher QPS</td></tr>
+</tbody>
+</table>
+
+<h2>What the repository holds today</h2>
+<p>The repository currently carries the write-up (<code>README.md</code>) and an <code>llms.txt</code> summary. The benchmark harness itself has not been published in it yet, so the figures above are the numbers recorded in the repository description and README rather than something a reader can reproduce from this repository alone. The method and code are being prepared for publication; this page will be updated when they land.</p>
+
+<h2>Why it matters for retrieval systems</h2>
+<p>A multi-hop question is answered by walking a graph of entities instead of issuing one vector search, which trades more work per query for better recall on questions that span documents. The interesting engineering question is what that walk costs at the tail: p95 latency is where a retrieval layer stops fitting inside a request budget, and throughput decides how many concurrent queries one box can serve.</p>
+
+<h2>Links</h2>
+<ul>
+<li>Repository: <a href="https://github.com/AnshSaxena05/graph-rag-latency-benchmarks">github.com/AnshSaxena05/graph-rag-latency-benchmarks</a></li>
+<li>Related work: <a href="soc-triage-agent.html">SOC Triage Agent</a> (LangGraph multi-agent retrieval and enrichment), <a href="jvm-concurrency-benchmarks.html">JVM concurrency benchmarks</a></li>
+<li>More about the author: <a href="../">Ansh Saxena, Backend &amp; ML Infrastructure Engineer at Cyware Labs, Bengaluru</a></li>
+</ul>
+</main>
+<footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="../writing/">Writing</a> · <a href="repositories.html">All repositories</a></div></footer>
+</body>
+</html>
