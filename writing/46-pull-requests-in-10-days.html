@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>46 Pull Requests in 10 Days: What an Automated Reviewer Actually Did — Ansh Saxena</title>
+<meta name="description" content="Ten days, 33 repositories, 99 review rounds: the numbers behind a scheduled first-pass reviewer, and the limits I would not remove.">
+<meta name="author" content="Ansh Saxena">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://medium.com/@anshs5103/46-pull-requests-in-10-days-what-an-automated-reviewer-actually-did-ea559b9f817c">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0b5cad">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ansh Saxena">
+<meta property="og:title" content="46 Pull Requests in 10 Days: What an Automated Reviewer Actually Did">
+<meta property="og:description" content="Ten days, 33 repositories, 99 review rounds: the numbers behind a scheduled first-pass reviewer, and the limits I would not remove.">
+<meta property="og:url" content="https://anshsaxena05.github.io/writing/46-pull-requests-in-10-days.html">
+<meta property="og:image" content="https://miro.medium.com/v2/resize:fit:700/1*gfqfGj21dzrSoMpbFfXiUg.jpeg">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="46 Pull Requests in 10 Days: What an Automated Reviewer Actually Did">
+<meta name="twitter:description" content="Ten days, 33 repositories, 99 review rounds: the numbers behind a scheduled first-pass reviewer, and the limits I would not remove.">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"46 Pull Requests in 10 Days: What an Automated Reviewer Actually Did",
+"description":"Ten days, 33 repositories, 99 review rounds: the numbers behind a scheduled first-pass reviewer, and the limits I would not remove.",
+"datePublished":"2026-12-13","dateModified":"2026-12-13",
+"url":"https://anshsaxena05.github.io/writing/46-pull-requests-in-10-days.html",
+"mainEntityOfPage":"https://anshsaxena05.github.io/writing/46-pull-requests-in-10-days.html",
+"sameAs":"https://medium.com/@anshs5103/46-pull-requests-in-10-days-what-an-automated-reviewer-actually-did-ea559b9f817c",
+"image":"https://miro.medium.com/v2/resize:fit:700/1*gfqfGj21dzrSoMpbFfXiUg.jpeg",
+"author":{"@type":"Person","name":"Ansh Saxena","url":"https://anshsaxena05.github.io/"},
+"keywords":"Code Review, Automation, Engineering",
+"inLanguage":"en"}
+</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="home" href="../">Ansh Saxena</a>
+  <nav><a href="../#experience">Experience</a><a href="../#projects">Projects</a><a href="./">Writing</a><a href="../#contact">Contact</a></nav>
+</div></header>
+<main class="wrap">
+<p class="meta"><a href="./">Writing</a> · 6-minute read · Dec 2026 · originally published on <a href="https://medium.com/@anshs5103/46-pull-requests-in-10-days-what-an-automated-reviewer-actually-did-ea559b9f817c">Medium</a></p>
+<h1>46 Pull Requests in 10 Days: What an Automated Reviewer Actually Did</h1>
+<p class="lede">Ten days, 33 repositories, 99 review rounds: the numbers behind a scheduled first-pass reviewer, and the limits I would not remove.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*gfqfGj21dzrSoMpbFfXiUg.jpeg" alt="46 Pull Requests in 10 Days: What an Automated Reviewer Actually Did" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<p>Every engineering team has a queue nobody measures: the pull request waiting for a first read. It is not on any dashboard. It does not appear in a sprint review. It just sits there, and the author refreshes the page, and the review, when it finally comes, is often about a missing null check rather than the design.</p>
+<p>For ten days I ran an automated reviewer against my team’s pull request channel and measured what it actually did. It tracked 184 pull requests across 33 repositories, reviewed 46 of them over 99 rounds, and its latest rounds included 6 P1 findings. This is what it was, what it caught, and where it stopped being useful.</p>
+<h2>The Problem: Review Is the Queue Nobody Measures</h2>
+<p>A first review is expensive in a way that is easy to ignore. Someone has to load the diff, remember what the service does, and hold the whole change in their head long enough to spot the thing that will break in production. That is 20 to 40 minutes of senior attention per pull request, and it is the same 20 minutes whether the change has a real defect or a trailing whitespace problem.</p>
+<p>The first pass is also the most mechanical part. Does the new query have an index. Is the error path returning the wrong status. Is a lock held across an await. Those are checkable against the code and the surrounding repository, and they do not need a human’s judgment until something is actually found.</p>
+<h2>What It Is: A Scheduled Agent, Not a Linter</h2>
+<p>The tool is a scheduled agent that runs every 30 minutes from a launchd timer. It watches the team’s pull request channel, picks up new links, and reviews the pull request itself: it fetches the diff, reads the repository around it, and posts findings back on the pull request.</p>
+<p>That distinction matters. A linter sees one file and a rule set. This sees the diff plus the code it touches plus the conventions of the repository it lives in, which is why it can say “this handler returns 200 on a failed write” rather than “line 42 is longer than 100 characters”.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*5Am33W-6k8BWedGFQayxaQ.png" alt="46 Pull Requests in 10 Days: What an Automated Reviewer Actually Did" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<h2>The Loop: From a Slack Post to a Posted Verdict</h2>
+<p>Each cycle is deliberately boring. Scrape the channel for pull request links. Deduplicate against what has already been reviewed, keyed by pull request and round, so a force-push does not produce a duplicate review and a new commit does. Fetch the diff. Read the surrounding code. Run whatever checks the repository already has. Then post one of three verdicts.</p>
+<ul><li>Request changes when a finding is concrete enough to name a line and a consequence.</li><li>Approve when the diff is clean against the things it knows how to check.</li><li>Send for manual review when the change touches something it cannot verify, such as a migration or a permission boundary.</li></ul>
+<p>The third verdict is the one that makes the system usable. An automated reviewer that only knows two answers will eventually approve something it did not understand.</p>
+<h2>The Rule That Keeps It Honest: Never My Own Pull Requests</h2>
+<p>The bot does not review pull requests I authored. That is not politeness. A reviewer that approves its author’s work is measuring its author’s intent rather than the code, and the whole value of a first pass is that it is not invested in the change.</p>
+<p>It also never merges, never pushes, and never edits a branch. It writes comments and a verdict. Everything after that is a human decision, which is the only arrangement I would trust on a shared repository.</p>
+<h2>What It Found: 99 Rounds, 16 Findings, 6 of Them P1</h2>
+<p>Over the ten days from 17 to 26 November, the numbers were these. 184 pull requests were posted across 33 repositories. The bot reviewed 46 of them, across 23 repositories, over 99 review rounds, which is roughly two rounds per pull request as authors pushed fixes.</p>
+<ul><li>Measure · Value</li><li>Pull requests tracked — 184 across 33 repositories</li><li>Pull requests reviewed — 46 across 23 repositories</li><li>Review rounds — 99</li><li>Verdicts — 24 changes requested, 18 approved, 4 sent for manual review</li><li>Findings in the latest rounds — 16, of which 6 were P1</li><li>Reviewed pull requests merged since — 23</li></ul>
+<p>Read the ratio honestly. It reviewed a quarter of what it saw, and it requested changes on more than half of what it reviewed. That is not a system that waves things through. It is also not proof of quality: there is no controlled comparison here, no counterfactual where the same pull requests went without a first pass. What the numbers establish is volume and behaviour, not defect reduction.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*KDoh-zsachERfr7E3taltA.jpeg" alt="46 Pull Requests in 10 Days: What an Automated Reviewer Actually Did" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<h2>The Human Half: Checking Every Finding Against the Code</h2>
+<p>The bot’s output is only worth the discipline applied to it. My rule for review findings, whether they come from a person or a tool, is to check each one against the code and the runtime data before acting on it. Fix the valid ones with a regression test. Push back on the invalid ones with measurements. Defer the rest to a named ticket rather than letting them evaporate.</p>
+<p>Two examples of why that matters. On one pull request I sorted nine findings into three fixes, one note, one optional and four skips, and the three fixes included blocking calls on an event loop, where a stall went from 2.06 seconds to zero. On another, a reviewer estimated a batch would hold about 205 MiB of spans; 17 weeks of production traces showed the largest span at 1.66 MiB, so the limit stayed as it was.</p>
+<p>An automated first pass does not remove that work. It moves it, from reading a diff cold to checking a specific claim.</p>
+<h2>Pros and Cons of an Automated Reviewer</h2>
+<ul><li>The mechanical findings arrive in minutes rather than in a day, and they arrive on the pull request where the author can act on them.</li><li>Coverage is consistent. A reviewer with 20 minutes left at the end of a day is not consistent, and neither am I.</li><li>Rounds are tracked, so a change that was reviewed and then amended is reviewed again rather than assumed fixed.</li><li>It is honest about scope: four pull requests went to a human because the tool could not verify them.</li><li>It does not understand intent, so a correct but unusual design can look wrong.</li><li>Its output still needs a human to triage, and that triage is the expensive part.</li><li>Findings are only as good as the repository context it can read, which is weaker in repositories with little documentation or history.</li><li>There is no measured quality uplift here, only measured activity. Treat it as a triage layer, not as evidence that defects fell.</li></ul>
+<h2>Concluding Summary</h2>
+<p>An automated reviewer will not replace the person who understands the system. What it can do is take the first read, at 30-minute intervals, on a quarter of the pull requests in a busy team, and put a specific claim in front of the author before anyone has lost an afternoon to waiting. Forty-six pull requests, 99 rounds, 6 P1 findings in the latest pass. The value is not that a machine reviewed the code. It is that the first review stopped being the bottleneck.</p>
+<hr>
+<p class="meta">Written by Ansh Saxena, software engineer in Bengaluru working on C++, Go, Java and low-latency systems. <a href="./">More writing</a>.</p>
+</main>
+<footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="./">Writing</a></div></footer>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Ways to Hand Off an Event in Go: Mutex, Channel and a Lock-Free Ring — Ansh Saxena</title>
+<meta name="description" content="Go gives you a slogan instead of an answer: do not communicate by sharing memory, share memory by communicating. That is good advice about ownership and a poor substitute for a mea">
+<meta name="author" content="Ansh Saxena">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://medium.com/@anshs5103/three-ways-to-hand-off-an-event-in-go-mutex-channel-and-a-lock-free-ring-be2e0b7263df">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0b5cad">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ansh Saxena">
+<meta property="og:title" content="Three Ways to Hand Off an Event in Go: Mutex, Channel and a Lock-Free Ring">
+<meta property="og:description" content="Go gives you a slogan instead of an answer: do not communicate by sharing memory, share memory by communicating. That is good advice about ownership and a poor substitute for a measurement. A channel ">
+<meta property="og:url" content="https://anshsaxena05.github.io/writing/go-event-handoff-mutex-channel-ring.html">
+<meta property="og:image" content="https://miro.medium.com/v2/resize:fit:700/1*PWx-ITmgr3UqYMXYimDxeg.jpeg">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Three Ways to Hand Off an Event in Go: Mutex, Channel and a Lock-Free Ring">
+<meta name="twitter:description" content="Go gives you a slogan instead of an answer: do not communicate by sharing memory, share memory by communicating. That is good advice about ownership and a poor substitute for a measurement. A channel ">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Three Ways to Hand Off an Event in Go: Mutex, Channel and a Lock-Free Ring",
+"description":"Go gives you a slogan instead of an answer: do not communicate by sharing memory, share memory by communicating. That is good advice about ownership and a poor substitute for a measurement. A channel is a lock with a nicer accent, and if the thing you are moving is 50,000 events a second between two goroutines, the accent is not what you are paying for.",
+"datePublished":"2026-12-13","dateModified":"2026-12-13",
+"url":"https://anshsaxena05.github.io/writing/go-event-handoff-mutex-channel-ring.html",
+"mainEntityOfPage":"https://anshsaxena05.github.io/writing/go-event-handoff-mutex-channel-ring.html",
+"sameAs":"https://medium.com/@anshs5103/three-ways-to-hand-off-an-event-in-go-mutex-channel-and-a-lock-free-ring-be2e0b7263df",
+"image":"https://miro.medium.com/v2/resize:fit:700/1*PWx-ITmgr3UqYMXYimDxeg.jpeg",
+"author":{"@type":"Person","name":"Ansh Saxena","url":"https://anshsaxena05.github.io/"},
+"keywords":"Go, Concurrency, Benchmarks",
+"inLanguage":"en"}
+</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="home" href="../">Ansh Saxena</a>
+  <nav><a href="../#experience">Experience</a><a href="../#projects">Projects</a><a href="./">Writing</a><a href="../#contact">Contact</a></nav>
+</div></header>
+<main class="wrap">
+<p class="meta"><a href="./">Writing</a> · 6-minute read · Dec 2026 · originally published on <a href="https://medium.com/@anshs5103/three-ways-to-hand-off-an-event-in-go-mutex-channel-and-a-lock-free-ring-be2e0b7263df">Medium</a></p>
+<h1>Three Ways to Hand Off an Event in Go: Mutex, Channel and a Lock-Free Ring</h1>
+<p class="lede">Go gives you a slogan instead of an answer: do not communicate by sharing memory, share memory by communicating. That is good advice about ownership and a poor substitute for a measurement. A channel is a lock with a nicer accent, and if the thing you are moving is 50,000 events a second between two goroutines, the accent is not what you are paying for.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*PWx-ITmgr3UqYMXYimDxeg.jpeg" alt="Three Ways to Hand Off an Event in Go: Mutex, Channel and a Lock-Free Ring" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<p>This is a small benchmark that answers one narrow question: for one producer handing events to one consumer, what does each of Go’s three obvious options actually cost. A mutex-guarded ring, a buffered channel, and a lock-free single-producer single-consumer ring. Same workload, same machine, same measurement, 23.9 ns against 30.0 and 37.8.</p>
+<h2>The Problem: The Handoff Is the Tax</h2>
+<p>Ingestion paths are built from handoffs. A reader parses a line, a worker enriches it, a writer batches it. Each of those steps is cheap on its own, and the cost of the pipe between them is what decides whether the system keeps up. At 50,000 events a second you have 20 microseconds per event, which sounds generous until you notice that a contended lock can eat more than that in a single unlucky acquisition.</p>
+<p>So the question is not “is a channel fast”. It is “what does one handoff cost, on one machine, with one producer and one consumer”, because that number times your event rate is the tax your pipeline pays before it does any work.</p>
+<h2>The Three Contenders</h2>
+<p>All three variants use the same ring layout: a fixed slice of slots and two indices, with capacity rounded to a power of two so the index wrap is a mask. The difference is how the two goroutines coordinate.</p>
+<ul><li>Mutex-guarded buffer: every Push and every Pop takes the same sync.Mutex . Correct, obvious, and the lock is the entire cost.</li><li>Buffered channel: chan uint64 with capacity 1,024. The runtime’s own implementation, which is well tested and does more than you might expect under the hood.</li><li>Lock-free SPSC ring: producer owns head , consumer owns tail , both atomic, each padded onto its own cache line. Slots are reused in place, so nothing is allocated per event.</li></ul>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*T_CKoSTQF-DcDZeDXHlk-A.png" alt="Three Ways to Hand Off an Event in Go: Mutex, Channel and a Lock-Free Ring" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<h2>What the Benchmark Actually Measures</h2>
+<p>The benchmark is a Go benchmark, run as go test -run ‘^$’ -bench . -benchtime 2s -count 3 , so each variant gets two seconds per run and three runs. What is being timed is the producer side: how long it takes to complete one Push , including the time it spends waiting for the consumer to make room. That is the number a pipeline actually feels, because backpressure is part of the cost.</p>
+<p>It is a microbenchmark on one machine, which sets the limits of what it can tell you. It cannot tell you how any of this behaves across NUMA nodes, with ten producers, or under a real garbage collector with a real heap behind it. What it can tell you is the size of the gap between the three options when nothing else is in the way.</p>
+<h2>The Numbers: 23.9 ns Against 30.0 and 37.8</h2>
+<ul><li>Variant · ns per handoff · Handoffs per second</li><li>Mutex-guarded buffer — 30.0 — ~33 M</li><li>Buffered channel, capacity 1,024–37.8 — ~26 M</li><li>Lock-free SPSC ring — 23.9 — ~42 M</li></ul>
+<p>Rig: Linux on amd64, one vCPU, an Intel Xeon Platinum 8375C at 2.90 GHz, Go 1.26.6, no core pinning. The ring is about 20% faster than the mutex buffer and about 37% faster than the buffered channel, and every variant clears the 50,000 events a second the ingestion path needed by three orders of magnitude. Raw output is in BENCHMARKS.txt in the repository.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*7CBdwd2nlNPNNdzVE9Q52A.jpeg" alt="Three Ways to Hand Off an Event in Go: Mutex, Channel and a Lock-Free Ring" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<h2>Why the Ring Wins</h2>
+<p>The reason is not a clever algorithm. It is that the ring asks the runtime for less. Producer and consumer each write their own index, so there is no shared word that both goroutines modify and no cache line bouncing between them. The slots are one contiguous slice that is written and read in place, so the hot path allocates nothing and the collector has nothing to do. The two indices are each padded onto a 64-byte line, because without that padding the producer’s store to head would invalidate the line holding tail and the two cores would spend their time fighting over it.</p>
+<p>The whole mechanism is about 25 lines:</p>
+<p>type paddedUint64 struct { v atomic.Uint64 _ [56]byte}func (r *SPSCRing) Push(v uint64) { for { h := r.head.v.Load() if h-r.tail.v.Load() &lt; uint64(len(r.slots)) { r.slots[h&amp;r.mask] = v r.head.v.Store(h + 1) return } runtime.Gosched() }}</p>
+<p>Two things are worth noticing. The full check compares a difference rather than a pair of indices, which keeps the arithmetic correct across wraparound without a branch. And a blocked producer calls runtime.Gosched() rather than spinning hot, which is the right trade when you are not pinning goroutines to cores. On a pinned, dedicated thread you would spin, and the number would move again.</p>
+<h2>When a Channel Is Still the Right Answer</h2>
+<p>The channel was 37.8 ns, and that is not a criticism. It is the most expensive of the three because it does the most: it handles multiple senders and receivers, it integrates with select , it can be closed, and its implementation has been tested by every Go program in existence. If your handoff is not on a hot path, that is a good trade.</p>
+<p>The ring is worth writing when three things are true at once. Exactly one goroutine produces and exactly one consumes. The rate is high enough that the handoff shows up in a profile. And you can accept a fixed capacity with a defined behaviour when it fills. If any of those is false, the standard library is probably the better engineering decision.</p>
+<h2>Pros and Cons of Each</h2>
+<p>Lock-free SPSC ring</p>
+<ul><li>Fastest here, and allocation-free on the hot path.</li><li>Only correct for exactly one producer and one consumer, by construction.</li><li>Requires memory-ordering reasoning that the compiler will not check for you.</li><li>Fixed capacity, and a full ring needs a policy: block, drop, or fail.</li></ul>
+<p>Buffered channel</p>
+<ul><li>Handles any number of senders and receivers, and composes with select .</li><li>Slower per handoff, and the gap widens with contention.</li><li>No sizing or memory-ordering decisions to make, which is worth real money in maintenance.</li></ul>
+<p>Mutex-guarded buffer</p>
+<ul><li>Easiest to read and to prove correct.</li><li>The lock is the cost, and it is paid on both sides.</li><li>Fine at moderate rates, and a reasonable first version before you know you need a ring.</li></ul>
+<h2>Concluding Summary</h2>
+<p>Channels are a coordination primitive, not a fast pipe, and the difference is measurable: 37.8 nanoseconds for the runtime’s own queue against 23.9 for a ring that owns its two indices and never allocates. Neither number is a reason to rewrite anything by itself. The reason to write the ring is that the cost of a handoff is the tax on every event your pipeline will ever carry, and it is one of the few costs you can remove completely. The code is at <a href="https://www.google.com/url?q=https://github.com/AnshSaxena05/go-ringbuffer-benchmarks&amp;sa=D&amp;source=editors&amp;ust=1797144675886867&amp;usg=AOvVaw2qysZEyaEftSYlM4vlxox0">github.com/AnshSaxena05/go-ringbuffer-benchmarks</a> , with the Java version of the same comparison at . <a href="https://www.google.com/url?q=https://github.com/AnshSaxena05/jvm-concurrency-benchmarks&amp;sa=D&amp;source=editors&amp;ust=1797144675887152&amp;usg=AOvVaw228TQ6kjb58e1jUVRR9u2J">github.com/AnshSaxena05/jvm-concurrency-benchmarks</a></p>
+<hr>
+<p class="meta">Written by Ansh Saxena, software engineer in Bengaluru working on C++, Go, Java and low-latency systems. <a href="./">More writing</a>.</p>
+</main>
+<footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="./">Writing</a></div></footer>
+</body>
+</html>

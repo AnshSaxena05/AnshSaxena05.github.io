@@ -128,12 +128,36 @@
 <h1>Writing <span class="role">by Ansh Saxena, Backend &amp; ML Infrastructure Engineer at Cyware Labs, Bengaluru</span></h1>
 
 <div class="card">
+<h3><a href="go-event-handoff-mutex-channel-ring.html">Three Ways to Hand Off an Event in Go: Mutex, Channel and a Lock-Free Ring</a></h3>
+<p class="meta">Go · Concurrency · Benchmarks · Dec 2026 · 6-minute read</p>
+<p>Go gives you a slogan instead of an answer: do not communicate by sharing memory, share memory by communicating. That is good advice about ownership and a poor substitute for a measurement. A channel is a lock with a nicer accent, and if the thing you are moving is 50,000 events a second between two goroutines, the accent is not what you are paying for.</p>
+</div>
+
+<div class="card">
+<h3><a href="46-pull-requests-in-10-days.html">46 Pull Requests in 10 Days: What an Automated Reviewer Actually Did</a></h3>
+<p class="meta">Code Review · Automation · Engineering · Dec 2026 · 6-minute read</p>
+<p>Ten days, 33 repositories, 99 review rounds: the numbers behind a scheduled first-pass reviewer, and the limits I would not remove.</p>
+</div>
+
+<div class="card">
+<h3><a href="java17-ab-multicast-arbitrator-zero-gc.html">Zero GC by Construction: A Java 17 A/B Multicast Arbitrator and an Off-Heap Order Book</a></h3>
+<p class="meta">Java · Low Latency · Market Data · Dec 2026 · 6-minute read</p>
+<p>Two feed lines, one truth, no collector: 7.22 M events a second at 77 ns p50, with zero pauses across a million events.</p>
+</div>
+
+<div class="card">
+<h3><a href="cpp20-limit-order-book-53ns-matching.html">A Limit Order Book That Never Allocates: C++20, Lock-Free SPSC and 53 ns Matching</a></h3>
+<p class="meta">C++20 · Low Latency · Order Book · Dec 2026 · 7-minute read</p>
+<p>How a price-time book, a 40-byte ITCH wire and two pinned cores turn a million events into a latency histogram, and why the kernel still costs 245 times more than the match.</p>
+</div>
+
+<div class="card">
 <h3><a href="https://medium.com/@anshs5103/what-if-your-cybersecurity-system-knew-the-attack-was-coming-f97b82da327d">What If Your CyberSecurity System Knew the Attack Was Coming?</a></h3>
 <p class="meta">IoC → IoB: How AI Is Transforming Cybersecurity · Medium · Mar 2026 · 16-minute read</p>
 <p>A technical essay on behavioural threat-intelligence architecture: the shift from indicators of compromise (IoC) to indicators of behaviour (IoB).</p>
 </div>
 
-<p>More technical write-ups on backend and ML infrastructure are coming. Follow along on <a href="https://medium.com/@anshs5103">Medium</a> or <a href="https://github.com/AnshSaxena05">GitHub</a>.</p>
+<p>Newest first above; each was originally published on <a href="https://medium.com/@anshs5103">Medium</a> and is mirrored here. Older essays are on Medium.</p>
 
 </main>
 <footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="index.html.md">Markdown</a> · <a href="llms.txt">llms.txt</a></div></footer>

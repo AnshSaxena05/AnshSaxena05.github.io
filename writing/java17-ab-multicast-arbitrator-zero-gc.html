@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zero GC by Construction: A Java 17 A/B Multicast Arbitrator and an Off-Heap Order Book — Ansh Saxena</title>
+<meta name="description" content="Two feed lines, one truth, no collector: 7.22 M events a second at 77 ns p50, with zero pauses across a million events.">
+<meta name="author" content="Ansh Saxena">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://medium.com/@anshs5103/zero-gc-by-construction-a-java-17-a-b-multicast-arbitrator-and-an-off-heap-order-book-d9c58017c3a7">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0b5cad">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ansh Saxena">
+<meta property="og:title" content="Zero GC by Construction: A Java 17 A/B Multicast Arbitrator and an Off-Heap Order Book">
+<meta property="og:description" content="Two feed lines, one truth, no collector: 7.22 M events a second at 77 ns p50, with zero pauses across a million events.">
+<meta property="og:url" content="https://anshsaxena05.github.io/writing/java17-ab-multicast-arbitrator-zero-gc.html">
+<meta property="og:image" content="https://miro.medium.com/v2/resize:fit:700/1*udXdYxKKITLqb_A8SSjQlw.jpeg">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Zero GC by Construction: A Java 17 A/B Multicast Arbitrator and an Off-Heap Order Book">
+<meta name="twitter:description" content="Two feed lines, one truth, no collector: 7.22 M events a second at 77 ns p50, with zero pauses across a million events.">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Zero GC by Construction: A Java 17 A/B Multicast Arbitrator and an Off-Heap Order Book",
+"description":"Two feed lines, one truth, no collector: 7.22 M events a second at 77 ns p50, with zero pauses across a million events.",
+"datePublished":"2026-12-13","dateModified":"2026-12-13",
+"url":"https://anshsaxena05.github.io/writing/java17-ab-multicast-arbitrator-zero-gc.html",
+"mainEntityOfPage":"https://anshsaxena05.github.io/writing/java17-ab-multicast-arbitrator-zero-gc.html",
+"sameAs":"https://medium.com/@anshs5103/zero-gc-by-construction-a-java-17-a-b-multicast-arbitrator-and-an-off-heap-order-book-d9c58017c3a7",
+"image":"https://miro.medium.com/v2/resize:fit:700/1*udXdYxKKITLqb_A8SSjQlw.jpeg",
+"author":{"@type":"Person","name":"Ansh Saxena","url":"https://anshsaxena05.github.io/"},
+"keywords":"Java, Low Latency, Market Data",
+"inLanguage":"en"}
+</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="home" href="../">Ansh Saxena</a>
+  <nav><a href="../#experience">Experience</a><a href="../#projects">Projects</a><a href="./">Writing</a><a href="../#contact">Contact</a></nav>
+</div></header>
+<main class="wrap">
+<p class="meta"><a href="./">Writing</a> · 6-minute read · Dec 2026 · originally published on <a href="https://medium.com/@anshs5103/zero-gc-by-construction-a-java-17-a-b-multicast-arbitrator-and-an-off-heap-order-book-d9c58017c3a7">Medium</a> · <a href="https://github.com/AnshSaxena05/Quant-AB-Multicast-Arbitrator">Repository</a></p>
+<h1>Zero GC by Construction: A Java 17 A/B Multicast Arbitrator and an Off-Heap Order Book</h1>
+<p class="lede">Two feed lines, one truth, no collector: 7.22 M events a second at 77 ns p50, with zero pauses across a million events.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*udXdYxKKITLqb_A8SSjQlw.jpeg" alt="Zero GC by Construction: A Java 17 A/B Multicast Arbitrator and an Off-Heap Order Book" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<p>In a managed runtime, the thing that hurts you at the tail is not your code. It is the pause you did not schedule. A garbage collection that lands during a burst does not slow the average, it destroys the maximum, and in market data the maximum is the only number the consumer of that data cares about.</p>
+<p>This project takes that constraint seriously: a Java 17 market data stack where the hot path allocates nothing, so there is nothing for the collector to find. It arbitrates two independent multicast feed lines, recovers gaps over TCP when both lines drop, and feeds an off-heap price-time order book. Across a million events it recorded zero GC pauses.</p>
+<h2>The Problem: A Pause Is a Missed Update</h2>
+<p>A feed handler has one job: turn packets into a book that is always correct and always current. The correctness part is sequence numbers and deduplication. The current part is latency, and latency in Java is usually lost in three places. Objects allocated per event, which eventually become young-generation collections. Off-heap access that is safe but slow because it goes through bounds checks and copies. And lock contention between the thread reading the socket and the thread maintaining the book.</p>
+<p>The design removes all three. Events live in direct memory, the handoff is a lock-free ring, and the book is primitive arrays rather than a graph of objects.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*jgdFX-QiJnABL-zxaqHFkw.png" alt="Zero GC by Construction: A Java 17 A/B Multicast Arbitrator and an Off-Heap Order Book" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<h2>The Wire, Off-Heap</h2>
+<p>The frame is the same 40 bytes as the exchange format it models: type, sequence, timestamp, order reference, side, price tick, quantity. It is decoded straight into a ByteBuffer.allocateDirect() allocation made once at startup, and every field read is a big-endian accessor on that buffer. No byte arrays per message, no boxed values, no temporary objects.</p>
+<p>This is the part people underestimate. A decoder that returns a nice typed object per message is pleasant to read and expensive to run, because every one of those objects is work for the collector. A codec that reads fields in place is uglier and free.</p>
+<h2>The Arbitrator: First Packet Wins</h2>
+<p>Two lines, A and B, carry the same sequence of messages. The arbitrator reads both non-blocking NIO channels and decides which copy of each sequence number to keep. The rule is first packet wins: whichever line delivers sequence N first is the one that gets used, and the copy that arrives second is discarded by sequence number rather than by timestamp or a guess about arrival order.</p>
+<p>Out-of-order frames are not dropped. They are staged in an off-heap reorder window of 2,048 slots, which absorbs the small inversions that a busy network produces without stalling the book. The window is the buffer between the wire’s disorder and the book’s requirement for order.</p>
+<h2>When Both Lines Drop: TCP Gap Recovery</h2>
+<p>A/B arbitration covers a single line failing. It does not cover the same sequence being lost on both, which is rare and still happens. When the arbitrator sees a sequence that neither line delivered inside the window, it opens a TCP connection to the exchange’s retransmission service, requests the missing range, and injects the recovered frames back into the ring in sequence.</p>
+<p>TCP is the right tool here precisely because it is not the fast path. It is reliable, ordered and slow, which is fine for a recovery path that should run a handful of times an hour. TCP_NODELAY is set so a small recovery request is not held back waiting for more data.</p>
+<h2>The Book: Structure of Arrays, Not Objects</h2>
+<p>The order book is a structure-of-arrays layout in a primitive arena: price, quantity, side and the linked-list indices live in separate primitive arrays, not in an Order object. Cancelling or modifying is O(1) through the index the caller already holds, and the FIFO inside a price level is an intrusive list of int indices rather than object references.</p>
+<p>That choice does two things at once. It removes the allocation that a node-per-order design would need, and it makes the memory the book touches predictable, which is what the hardware wants. The book supports GTC , IOC , FOK and Market semantics on top of that layout.</p>
+<h2>What It Measures: 7.22M Events a Second, Zero Pauses</h2>
+<p>The harness runs OpenJDK 17 with -Xms512m -Xmx512m -XX:+AlwaysPreTouch , so the heap is fixed and pre-touched and no growth happens during measurement. Latency is tracked in nanosecond histograms, and a GarbageCollectorMXBean auditor records every collection that occurs during the run.</p>
+<ul><li>Stage · Throughput · p50 · p99 · p99.9 · GC pauses</li><li>Off-heap order book — 7.22 M ops/sec — 77 ns — 361 ns — 704 ns — 0</li><li>Live A/B plus TCP recovery — 5,685 A-wins, 4,305 B-failovers, 9 recovered — end to end — end to end — end to end — 0</li></ul>
+<p>Rig: Intel Xeon Platinum 8481C, OpenJDK 17, fixed 512 MB heap with pre-touch. The second row is the interesting one, because it is not a microbenchmark. It runs real UDP sockets on both lines, drops 2% of line A on purpose, drops 0.1% on both lines, and checks that every one of those 10,000 packets ends up in the book in sequence.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*4-B_i3psOZT9m--eChqDIw.jpeg" alt="Zero GC by Construction: A Java 17 A/B Multicast Arbitrator and an Off-Heap Order Book" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<h2>What Zero GC Actually Buys You</h2>
+<p>Zero pauses is not a badge. It is the removal of a failure mode that cannot be tuned away by making the collector faster, because the pause is not the problem, the unpredictability is. A 77 ns median with an occasional 50 ms pause is a system whose p99.9 is 50 ms. A 77 ns median with no collections at all is a system whose tail is the tail of its own code.</p>
+<p>It also changes how you reason about capacity. With allocation off the hot path, throughput is set by memory bandwidth and by how many events the network delivers, not by how much garbage the collector can absorb before it has to stop the world.</p>
+<h2>Pros and Cons of This Design</h2>
+<ul><li>No GC on the hot path, so tail latency comes from the code rather than from the collector.</li><li>A/B arbitration plus a reorder window means a single line failure is invisible to the book.</li><li>TCP recovery closes the gap that A/B cannot: the same sequence lost on both lines.</li><li>Primitive arrays and O(1) cancel and modify keep the book’s memory access predictable.</li><li>Off-heap code is harder to read, harder to debug, and easy to get wrong on alignment and lifetime.</li><li>VarHandle memory ordering is subtle. The compiler will not catch a missing acquire or release.</li><li>Fixed arenas mean fixed capacity, and a full reorder window has to fail in a defined way rather than grow.</li><li>The recovery path is only as good as the exchange’s TCP service, which is a dependency outside your process.</li></ul>
+<h2>Concluding Summary</h2>
+<p>Java can hold a 77 ns median on a market data path, but only if you stop asking the runtime to manage memory for you. Put the frames in direct buffers, hand them across a padded ring with explicit acquire and release, keep the book in primitive arrays, and give the collector nothing to collect. Then the worst case stops being a pause you did not schedule and becomes a number you measured. The code is at <a href="https://www.google.com/url?q=https://github.com/AnshSaxena05/Quant-AB-Multicast-Arbitrator&amp;sa=D&amp;source=editors&amp;ust=1797144390490095&amp;usg=AOvVaw1_30FJ9IM__RTc0BjijIHa">github.com/AnshSaxena05/Quant-AB-Multicast-Arbitrator</a> .</p>
+<hr>
+<p class="meta">Written by Ansh Saxena, software engineer in Bengaluru working on C++, Go, Java and low-latency systems. <a href="./">More writing</a>.</p>
+</main>
+<footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="./">Writing</a></div></footer>
+</body>
+</html>

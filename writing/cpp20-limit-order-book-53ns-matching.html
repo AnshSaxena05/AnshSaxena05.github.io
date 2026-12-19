@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Limit Order Book That Never Allocates: C++20, Lock-Free SPSC and 53 ns Matching — Ansh Saxena</title>
+<meta name="description" content="How a price-time book, a 40-byte ITCH wire and two pinned cores turn a million events into a latency histogram, and why the kernel still costs 245 times more than the match.">
+<meta name="author" content="Ansh Saxena">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://medium.com/@anshs5103/a-limit-order-book-that-never-allocates-c-20-lock-free-spsc-and-53-ns-matching-1170beff46c9">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<meta name="theme-color" content="#0b5cad">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ansh Saxena">
+<meta property="og:title" content="A Limit Order Book That Never Allocates: C++20, Lock-Free SPSC and 53 ns Matching">
+<meta property="og:description" content="How a price-time book, a 40-byte ITCH wire and two pinned cores turn a million events into a latency histogram, and why the kernel still costs 245 times more than the match.">
+<meta property="og:url" content="https://anshsaxena05.github.io/writing/cpp20-limit-order-book-53ns-matching.html">
+<meta property="og:image" content="https://miro.medium.com/v2/resize:fit:700/1*_IvZfZk_owLp_ANJy_A5gQ.jpeg">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="A Limit Order Book That Never Allocates: C++20, Lock-Free SPSC and 53 ns Matching">
+<meta name="twitter:description" content="How a price-time book, a 40-byte ITCH wire and two pinned cores turn a million events into a latency histogram, and why the kernel still costs 245 times more than the match.">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"A Limit Order Book That Never Allocates: C++20, Lock-Free SPSC and 53 ns Matching",
+"description":"How a price-time book, a 40-byte ITCH wire and two pinned cores turn a million events into a latency histogram, and why the kernel still costs 245 times more than the match.",
+"datePublished":"2026-12-13","dateModified":"2026-12-13",
+"url":"https://anshsaxena05.github.io/writing/cpp20-limit-order-book-53ns-matching.html",
+"mainEntityOfPage":"https://anshsaxena05.github.io/writing/cpp20-limit-order-book-53ns-matching.html",
+"sameAs":"https://medium.com/@anshs5103/a-limit-order-book-that-never-allocates-c-20-lock-free-spsc-and-53-ns-matching-1170beff46c9",
+"image":"https://miro.medium.com/v2/resize:fit:700/1*_IvZfZk_owLp_ANJy_A5gQ.jpeg",
+"author":{"@type":"Person","name":"Ansh Saxena","url":"https://anshsaxena05.github.io/"},
+"keywords":"C++20, Low Latency, Order Book",
+"inLanguage":"en"}
+</script>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="home" href="../">Ansh Saxena</a>
+  <nav><a href="../#experience">Experience</a><a href="../#projects">Projects</a><a href="./">Writing</a><a href="../#contact">Contact</a></nav>
+</div></header>
+<main class="wrap">
+<p class="meta"><a href="./">Writing</a> · 7-minute read · Dec 2026 · originally published on <a href="https://medium.com/@anshs5103/a-limit-order-book-that-never-allocates-c-20-lock-free-spsc-and-53-ns-matching-1170beff46c9">Medium</a> · <a href="https://github.com/AnshSaxena05/cpp20-hft-orderbook-engine">Repository</a></p>
+<h1>A Limit Order Book That Never Allocates: C++20, Lock-Free SPSC and 53 ns Matching</h1>
+<p class="lede">How a price-time book, a 40-byte ITCH wire and two pinned cores turn a million events into a latency histogram, and why the kernel still costs 245 times more than the match.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*_IvZfZk_owLp_ANJy_A5gQ.jpeg" alt="A Limit Order Book That Never Allocates: C++20, Lock-Free SPSC and 53 ns Matching" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<p>Every matching engine is bounded by a physical fact that has nothing to do with matching: memory the processor has to fetch is time you never get back. A cache miss costs more than the comparison that decides a trade. A call into the allocator costs more than both, and it costs an unpredictable amount, which is worse.</p>
+<p>A zero-allocation limit order book is the answer to that. The idea is old. What is worth writing down is how the pieces fit, what each one actually buys, and what the numbers look like when a million events go through it. This project is a C++20 price-time order book, a lock-free handoff between two cores, and a Linux UDP feed handler that speaks a 40-byte ITCH-style wire.</p>
+<h2>The Problem: The Match Is Cheap, the Memory Is Not</h2>
+<p>Matching two orders is a handful of comparisons. Everything expensive around it is bookkeeping. An insert has to find the price level, append to that level’s queue, and hand back a handle the rest of the system can use to cancel or modify later. A cancel has to find that same order again in constant time. Do this with heap nodes and pointers and every event walks a chain of dependent loads that the prefetcher cannot predict.</p>
+<p>So the design removes the three things that cause those loads: scattered nodes, per-event allocation, and a linear search for a cancel.</p>
+<ul><li>Flat price ladder: a single contiguous array indexed by price tick. Finding a level is arithmetic, not a search through a tree.</li><li>Pre-allocated order pool: one ObjectPool&lt;Order&gt; sized at startup, with a free list. The hot path never calls malloc or new .</li><li>Intrusive FIFO queues: each order stores the indices of the order before and after it in its price level, so linking costs no allocation.</li><li>Direct-indexed cancel and modify: a handle carries the level and position, so both operations are O(1) instead of a scan.</li></ul>
+<h2>The Wire: 40 Bytes, Big-Endian, Batched Syscalls</h2>
+<p>Market data arrives as packed binary, not JSON. The frame in this project is 40 bytes, modelled on NASDAQ ITCH and OUCH: a type byte, a sequence number, a timestamp, an order reference, a side, a price in integer ticks, and a share count. It is defined with #pragma pack(1) and decoded by swapping byte order in place, with no intermediate object and no string parsing.</p>
+<p>On the receiving side, two Linux syscalls do the heavy lifting. recvmmsg takes many datagrams per call, which matters because the syscall boundary costs more than the packet. SO_BUSY_POLL asks the kernel to spin briefly in the driver instead of sleeping and waking on every packet. Socket buffers are sized explicitly, and every frame carries a sequence number, so a gap is detected at decode time rather than discovered later as a corrupted book.</p>
+<h2>The Handoff: A Ring With No Lock</h2>
+<p>The network thread and the matching thread are different threads on different pinned cores, so the decoded event has to cross between them. The crossing point is a single-producer single-consumer ring buffer of fixed size, where producer and consumer each own one index. There is no mutex and no condition variable, and no allocation per event.</p>
+<p>The two indices sit on separate 64-byte cache lines. Without that padding, the producer’s write to its index would invalidate the cache line holding the consumer’s index, and both cores would spend their time arguing over the same line instead of doing work. Each side also caches the other side’s index so it can check for space or data without touching that line at all.</p>
+<h2>The Book: Price-Time Priority, O(1) Everywhere</h2>
+<p>The book itself implements the order types that a real venue needs. GTC rests until filled or cancelled. IOC fills what it can and cancels the rest. FOK checks depth before it trades at all. Market walks the ladder until the quantity is gone. Modify either changes quantity in place or loses its queue position, depending on whether the price moved. Partial fills are the normal case, not an edge case.</p>
+<p>Price-time priority is enforced by the ladder plus the per-level FIFO. The ladder gives price priority because the index is the price. The intrusive list gives time priority because appends go to the tail and matches come off the head. Nothing in that path allocates, and nothing in it locks.</p>
+<h2>What It Measures: 1,000,000 Events on a Pinned Xeon</h2>
+<p>The benchmark replays a seeded mix of 1,000,000 ITCH-style events: 60% limit orders, 25% cancels, 10% IOC and market orders, 5% modifies. That mix produces 579,907 trades and the same traded volume on every run, which is what makes the latency numbers comparable between builds. Timing uses RDTSCP with the cycle counter calibrated at runtime, not clock_gettime .</p>
+<ul><li>Stage · Workload · Throughput · p50 · p99 · p99.9</li><li>Order book — 1M events — 9.30 M ops/sec — 53 ns — 305 ns — 497 ns</li><li>SPSC ring to engine — 1M events — 10.42 M ops/sec — n/a — n/a — n/a</li><li>UDP to book — 100K packets — 713.45 K pkts/sec — 13.0 µs — 161.5 µs — 1.51 ms</li></ul>
+<p>Rig: a 2-vCPU Intel Xeon Platinum 8481C, GCC 12.2, built with -std=c++20 -O3 -march=native , RDTSCP calibrated at 2.20 GHz, one core pinned to the network path and one to matching. The test suite covers price-time FIFO with partial fills, IOC, FOK, market, cancel and modify, the 40-byte codec, a real UDP loopback batch, and the SPSC handoff under two threads.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*DPBEcQ_GcaAyL01uSLiWWg.png" alt="A Limit Order Book That Never Allocates: C++20, Lock-Free SPSC and 53 ns Matching" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<h2>Where the Nanoseconds Actually Go</h2>
+<p>The number worth staring at is not 53 ns. It is the distance between 53 ns and 13.0 µs. The matching core is not the bottleneck in this stack, and it never was. The kernel is. That is a 245x difference between deciding a trade and receiving the packet that asks for one, and it is why production systems pair a core like this with DPDK, Solarflare OpenOnload or ef_vi, and with A/B line arbitration so a single lost packet is not a lost update.</p>
+<p>The same run also recorded 846 sequence gaps while the sender was unthrottled at 713K packets per second on loopback. That is not a bug in the book. That is a queue overflowing because the receiving side could not keep up with the kernel path, which is exactly the failure a real feed handler has to detect and recover from rather than hide.</p>
+<figure><img src="https://miro.medium.com/v2/resize:fit:1400/1*Gfambc71H11oBcTaMt0U5Q.jpeg" alt="A Limit Order Book That Never Allocates: C++20, Lock-Free SPSC and 53 ns Matching" loading="lazy" style="max-width:100%;height:auto;border-radius:6px"></figure>
+<h2>Pros and Cons of This Design</h2>
+<ul><li>Deterministic hot path: no allocation, no locks, no syscalls while matching.</li><li>Tail latency stays close to median, which is the number that decides whether a strategy works.</li><li>Every layer is separable. The book, the ring and the wire format each have their own tests and can be reused on their own.</li><li>The benchmark is seeded and reproducible, so a change that helps is visible as a change in the same 579,907 trades.</li><li>The kernel UDP path is still milliseconds at the tail. Without kernel bypass the network stage dominates everything the book does well.</li><li>Fixed-size structures mean fixed limits: the pool size, the ladder range and the ring capacity are decisions made at startup, not at runtime.</li><li>Correctness under concurrency rests on memory ordering that is easy to get subtly wrong, and a bug there appears under load rather than in a unit test.</li><li>It is a single-symbol engine. Multi-symbol routing and risk checks are outside what this repo measures.</li></ul>
+<h2>Concluding Summary</h2>
+<p>A limit order book is not fast because the matching logic is clever. It is fast because the hot path never asks the operating system, the allocator or another core for anything. Arrange the memory so that the next load is the one you were about to make anyway, hand work between cores through a ring that nobody locks, and keep the kernel as far from the decision as the platform allows. Do that, and the match costs about fifty nanoseconds. Leave the packet on the kernel path, and it costs thirteen microseconds. The code is at <a href="https://www.google.com/url?q=https://github.com/AnshSaxena05/cpp20-hft-orderbook-engine&amp;sa=D&amp;source=editors&amp;ust=1797144088675397&amp;usg=AOvVaw3leulV5MeLO7voVqp063hD">github.com/AnshSaxena05/cpp20-hft-orderbook-engine</a> .</p>
+<hr>
+<p class="meta">Written by Ansh Saxena, software engineer in Bengaluru working on C++, Go, Java and low-latency systems. <a href="./">More writing</a>.</p>
+</main>
+<footer><div class="wrap">© 2026 Ansh Saxena · <a href="../">Home</a> · <a href="./">Writing</a></div></footer>
+</body>
+</html>
